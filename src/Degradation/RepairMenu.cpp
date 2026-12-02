@@ -707,6 +707,13 @@ namespace Degradation
 		// the enchanted-gear rule and that a hammer is in hand.
 		void DoBenchRepair(const Row& a_row, std::int32_t a_index)
 		{
+			// checked before anything changes: no player, no repair, the item keeps its condition
+			auto* player = RE::PlayerCharacter::GetSingleton();
+			if (!player) {
+				Log::WARN("bench repair: no player");
+				Refresh({ { "$SKYB_repair_status_failed", {} } }, a_row.obj, a_row.q, a_row.worn, a_index);
+				return;
+			}
 			const float target = Condition::BenchCap(a_row.obj);
 			const float q0 = Condition::GetHealth(a_row.list);
 			if (target <= q0 + 1e-4f) {
@@ -725,7 +732,6 @@ namespace Degradation
 				return;
 			}
 
-			auto player = RE::PlayerCharacter::GetSingleton();
 			auto* tool = Settings::Hammers()[g_hammer].form;
 			const std::string hammerName = tool->GetName();
 			const bool spent = !Condition::Unbreakable(g_hammer);
@@ -1011,18 +1017,22 @@ namespace Degradation
 															RE::BSTEventSource<SKSE::ModCallbackEvent>*)
 	{
 		if (a_event && a_event->eventName == "SKYBDegOpenRepairMenu") {
+			auto* taskInterface = SKSE::GetTaskInterface();
+
+			assert(taskInterface);
+
 			//A Papyrus SendModEvent arrives on the VM's thread; Open's state is the main thread's.
 			//Papyrus strings are pooled without regard to case, so "bench" can arrive as "Bench".
 			if (!Text::IEquals(Papyrus::ModEvents::StrArg(*a_event), "bench")) {
 				Log::INFO("mod event SKYBDegOpenRepairMenu -> repair menu");
-				SKSE::GetTaskInterface()->AddTask([] { RepairMenu::Open(false, nullptr); });
+				taskInterface->AddTask([] { RepairMenu::Open(false, nullptr); });
 				return RE::BSEventNotifyControl::kContinue;
 			}
 			//From a bench's script (SKYBRepairBench): numArg 1 = grindstone, 2 = armour workbench.
 			const auto bench = std::lround(a_event->numArg) == 1 ? RepairMenu::Bench::kWeapons : RepairMenu::Bench::kArmor;
 			Log::INFO("mod event SKYBDegOpenRepairMenu -> repair menu at a {}",
 				bench == RepairMenu::Bench::kWeapons ? "grindstone (weapons)" : "workbench (armour and shields)");
-			SKSE::GetTaskInterface()->AddTask([bench] { OpenAs(false, nullptr, false, nullptr, bench); });
+			taskInterface->AddTask([bench] { OpenAs(false, nullptr, false, nullptr, bench); });
 		}
 		return RE::BSEventNotifyControl::kContinue;
 	}

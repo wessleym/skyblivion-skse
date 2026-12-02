@@ -206,7 +206,11 @@ namespace Persuasion
 	//[Experience] PerPick is the skill use handed to the game, which applies the skill's own use multiplier.
 	void PersuasionMenu::OnPick(const RE::FxDelegateArgs&)
 	{
-		SKSE::GetTaskInterface()->AddTask([] {
+		auto* taskInterface = SKSE::GetTaskInterface();
+
+		assert(taskInterface);
+
+		taskInterface->AddTask([] {
 			if (const float use = s_effective.Get(P::SpeechXPPerPick); use > 0.0f) {
 				RE::PlayerCharacter::GetSingleton()->AddSkillExperience(RE::ActorValue::kSpeech, use);
 			}
