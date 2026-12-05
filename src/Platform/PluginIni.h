@@ -42,6 +42,7 @@ namespace PluginIni
 		Feature{ "Degradation", "SKYBDegradation.ini" },
 		Feature{ "Persuasion", "SKYBPersuasion.ini" },
 		Feature{ "PersuasionPerks", "SKYBPersuasionPerks.ini" },
+		Feature{ "QuickLoot", "QuickLootIE.json" },  // QuickLoot IE's own file until it was built into this plugin (2026-11-25)
 	};
 
 	struct Section

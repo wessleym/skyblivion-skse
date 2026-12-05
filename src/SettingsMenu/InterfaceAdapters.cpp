@@ -2,6 +2,7 @@
 
 #include "Papyrus/ModEvents.h"
 #include "Platform/FormCache.h"
+#include "QuickLoot/Module.h"
 
 #include <algorithm>
 #include <chrono>
@@ -37,24 +38,26 @@ namespace SettingsMenu
 
 		RE::BSScript::Internal::VirtualMachine* VM() { return RE::BSScript::Internal::VirtualMachine::GetSingleton(); }
 
-		// QuickLoot IE, Skyblivion edition (4.1.3.2 on): QuickLootIE.dll exports QuickLootIE_ApplySettings and takes
-		// its settings as name / number pairs, under the names this table already uses (QLIE_...). No quest and no
-		// script are involved, so nothing has to be waited for, and nothing can put a default back afterwards.
-		// Upstream QuickLoot IE has no such export: nullptr, and the script route in Flush is used. Looked up once,
-		// on the first flush, which is long after every SKSE plugin is loaded.
-		struct QuickLootSetting {
-			const char* name;
-			double      value;
-		};
+		// QuickLoot IE takes its settings as name / number pairs, under the names this table already uses (QLIE_...).
+		// No quest and no script are involved, so nothing has to be waited for, and nothing can put a default back.
+		// Since 2026-11-25 QuickLoot is part of this plugin (src/QuickLoot) and the pairs go to it directly. When it
+		// does not run because a QuickLootIE.dll is loaded, they go to that DLL's export QuickLootIE_ApplySettings
+		// (Skyblivion edition 4.1.3.2 on, same pair layout); an upstream QuickLootIE.dll has no such export, and the
+		// script route in Flush is used. Decided once, on the first flush, long after kPostLoad.
+		using QuickLootSetting = QuickLoot::Module::Setting;
 		using QuickLootApply = std::uint32_t (*)(const QuickLootSetting*, std::uint32_t);
 
 		QuickLootApply QuickLootDirect() {
-			static const QuickLootApply apply = [] {
+			static const QuickLootApply apply = []() -> QuickLootApply {
+				if (QuickLoot::Module::IsRunning()) {
+					Log::INFO("interface: QuickLoot settings go straight to the loot menu in this plugin");
+					return &QuickLoot::Module::ApplySettings;
+				}
 				const auto module = ::GetModuleHandleW(L"QuickLootIE.dll");
 				const auto found = module ? reinterpret_cast<QuickLootApply>(::GetProcAddress(module, "QuickLootIE_ApplySettings")) : nullptr;
 				Log::INFO("interface: QuickLoot settings go {}", found ? "straight to QuickLootIE.dll (QuickLootIE_ApplySettings)" :
 					module ? "through its MCM script (this QuickLootIE.dll has no QuickLootIE_ApplySettings)" :
-							 "through its MCM script (no QuickLootIE.dll is loaded)");
+							 "through its MCM script (the loot menu in this plugin is off and no QuickLootIE.dll is loaded)");
 				return found;
 			}();
 			return apply;
@@ -265,7 +268,7 @@ namespace SettingsMenu
 					values.push_back({ name.c_str(), static_cast<double>(value) });
 				}
 				const auto taken = apply(values.data(), static_cast<std::uint32_t>(values.size()));
-				Log::INFO("interface: QuickLoot - {} of {} setting(s) handed to QuickLootIE.dll", taken, values.size());
+				Log::INFO("interface: QuickLoot - {} of {} setting(s) handed over", taken, values.size());
 				_quickLoot.clear();
 				_quickLootDirty = false;
 			}

@@ -18,6 +18,7 @@ set_defaultmode("releasedbg")
 
 -- third-party packages (pulled directly, not via CommonLib)
 add_requires("nlohmann_json v3.12.0")  -- JSON parsing for the spell-making buy payload
+add_requires("xbyak v7.06")            -- QuickLoot's two code patches (src/QuickLoot/Util/HookUtil.h)
 
 -- plugin metadata
 local plugin_desc = {
@@ -27,11 +28,26 @@ local plugin_desc = {
 }
 
 -- define targets
+
+-- QuickLoot IE, Skyblivion edition (src/QuickLoot, GPL-3.0-or-later with the modding exceptions, see
+-- src/QuickLoot/licence): the loot menu, built into this plugin. A target of its own for its own include root,
+-- precompiled header and log; linked into Skyblivion.dll as a static library. src/QuickLoot/Module.h is all the
+-- plugin calls.
+target("QuickLoot")
+    set_kind("static")
+    add_deps("commonlibsse-ng")
+    add_packages("nlohmann_json", "xbyak")
+    add_files("src/QuickLoot/**.cpp")
+    add_headerfiles("src/QuickLoot/**.h")
+    add_includedirs("src/QuickLoot", "src/QuickLoot/include")
+    set_pcxxheader("src/QuickLoot/PCH.h")
+target_end()
+
 target("Skyblivion")
     add_rules("commonlibsse-ng.plugin", plugin_desc)
 
     -- add dependencies
-    add_deps("clib-util")
+    add_deps("clib-util", "QuickLoot")
     add_packages("nlohmann_json")
 
     -- keep <Windows.h> from defining macros that collide with the C++ stdlib:
@@ -46,7 +62,7 @@ target("Skyblivion")
     add_includedirs("lib/commonlibsse-ng/extern/openvr/headers")
 
     -- add src files
-    add_files("src/**.cpp")
-    add_headerfiles("src/**.h")
+    add_files("src/**.cpp|QuickLoot/**.cpp")  -- QuickLoot is its own target (above)
+    add_headerfiles("src/**.h|QuickLoot/**.h")
     add_includedirs("src")
     set_pcxxheader("src/pch.h")

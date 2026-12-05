@@ -12,10 +12,12 @@
 #include "Papyrus/FormUtility.h"
 #include "Papyrus/SKSEScriptRegistrar.h"
 #include "PerkSpells/EntryPointSpells.h"
+#include "QuickLoot/Module.h"
 #include "Platform/FormCache.h"
 #include "Platform/MainThread.h"
 #include "Resources.h"
 #include "Platform/PluginIni.h"
+#include "Settings/QuickLootIni.h"
 #include "Settings/SettingsService.h"
 #include "SettingsMenu/CombatService.h"
 #include "SettingsMenu/EconomyService.h"
@@ -64,11 +66,12 @@ bool Plugin::OnLoad(const SKSE::LoadInterface* a_skse)
 	Disposition::DispositionSystem::Initialize();
 
 	//One SKSE trampoline for every call-site hook in the plugin (the frame hook, the temper
-	//patches, PerkSpells, SpellReflect): AllocTrampoline replaces the previous allocation, so it is
+	//patches, PerkSpells, SpellReflect, QuickLoot): AllocTrampoline replaces the previous allocation, so it is
 	//called once, here. The trampoline keeps one 14-byte jump per destination: the frame hook 1, the
 	//temper patches 5, PerkSpells 1 (all its call sites share one thunk), SpellReflect 6 (five
-	//projectile-hit thunks, one melee-hit thunk). 13 x 14 bytes; 512 leaves room.
-	SKSE::AllocTrampoline(1 << 9);
+	//projectile-hit thunks, one melee-hit thunk), QuickLoot 2; 15 x 14 bytes. QuickLoot also copies two code
+	//patches in (its own plugin reserved 256 bytes for all of it). 1024 leaves room.
+	SKSE::AllocTrampoline(1 << 10);
 	//Calls into live Scaleform movies run on the main thread, once a frame (SKSE's task queues
 	//can run on worker threads).
 	MainThread::Install();
@@ -76,6 +79,11 @@ bool Plugin::OnLoad(const SKSE::LoadInterface* a_skse)
 	//SkyblivionSKSE.ini, the plugin's one settings file: read before the first feature asks for its sections.
 	//Former per-feature files still in SKSE\Plugins are named in the log as ignored.
 	PluginIni::Load();
+
+	//QuickLoot IE, Skyblivion edition (src/QuickLoot; formerly QuickLootIE.dll, folded in): the loot menu.
+	//Opens its own log (SkyblivionQuickLoot.log) and reads [QuickLoot.*]; it decides at kPostLoad whether it
+	//runs (not when [QuickLoot] Enabled = false, or when a QuickLootIE.dll is loaded) and installs at kDataLoaded.
+	QuickLoot::Module::Load(&Settings::QuickLootIni::Read);
 
 	//Weapon and armor degradation. The temper patches cover SE, AE and VR. A call site that isn't patched is logged with the reason.
 	Degradation::InventoryHook::Install();
@@ -100,6 +108,13 @@ bool Plugin::OnLoad(const SKSE::LoadInterface* a_skse)
 
 	//SKSE::GetMessagingInterface()->RegisterListener only calls back to the first registered listener.
 	auto OnMessage = [](SKSE::MessagingInterface::Message* msg) {
+		//QuickLoot first, as it was a plugin of its own and saw each message on its own: its kDataLoaded
+		//install does not depend on anything below.
+		QuickLoot::Module::OnMessage(msg);
+		if (msg->type == SKSE::MessagingInterface::kPostLoad) {
+			Log::INFO("QuickLoot (loot menu): {}", QuickLoot::Module::Describe());
+		}
+
 		switch (msg->type) {
 		case SKSE::MessagingInterface::kPostLoad:
 			UIs::UISystem::OnPostLoad();
