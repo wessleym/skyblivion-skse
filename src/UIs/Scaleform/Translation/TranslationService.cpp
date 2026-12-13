@@ -30,6 +30,19 @@ namespace Translation {
 		}
 
 		//The translation map is keyed by wide strings. The files are UTF-8 so they diff and merge like source.
+		std::string Narrow(std::wstring_view wide) {
+			if (wide.empty()) {
+				return {};
+			}
+			const int needed = ::WideCharToMultiByte(CP_UTF8, 0, wide.data(), static_cast<int>(wide.size()), nullptr, 0, nullptr, nullptr);
+			if (needed <= 0) {
+				return {};
+			}
+			std::string utf8(static_cast<std::size_t>(needed), '\0');
+			::WideCharToMultiByte(CP_UTF8, 0, wide.data(), static_cast<int>(wide.size()), utf8.data(), needed, nullptr, nullptr);
+			return utf8;
+		}
+
 		std::wstring Widen(std::string_view utf8) {
 			if (utf8.empty()) {
 				return {};
@@ -136,6 +149,14 @@ namespace Translation {
 
 		Log::INFO("TranslationService: {} -> {} entries.", fileName, parsed);
 		return parsed;
+	}
+
+	std::optional<std::string> TranslationService::Text(const std::string& key) {
+		const auto staged = s_staged.find(key);
+		if (staged == s_staged.end()) {
+			return std::nullopt;
+		}
+		return Narrow(staged->second.value);
 	}
 
 	int TranslationService::Apply() {
