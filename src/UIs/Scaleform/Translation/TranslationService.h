@@ -3,6 +3,7 @@
 #include "StringsFormat.h"
 
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <unordered_map>
 
@@ -36,6 +37,9 @@ namespace Translation {
 	public:
 		//Loads every file, injects it, and takes the reload sink. Call once at kDataLoaded.
 		static void Register();
+
+		//A loaded key's text as UTF-8; null when no strings file defines the key. Main thread.
+		[[nodiscard]] static std::optional<std::string> Text(const std::string& key);
 
 	private:
 		//Re-reads the folder and re-applies it.
