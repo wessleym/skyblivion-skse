@@ -31,6 +31,14 @@ xmake build
 
 > ***Note:*** *This will generate a `build/windows/` directory in the **project's root directory** with the build output.*
 
+### Transpiled Skyblivion Build (Optional)
+To build the plugin for the transpiled Skyblivion, with only the Papyrus natives its scripts call, the frame clock behind `SKYBFormUtility.GetSecondsPassed`, and the disposition system, run:
+```bat
+xmake f -p windows --transpiled=y
+xmake build
+```
+The code tests the define `SKYBLIVION_TRANSPILED`. Run `xmake f -p windows --transpiled=n` to return to the full plugin. Name the platform when configuring from Git Bash, where xmake otherwise configures for MinGW.
+
 ### Build Output (Optional)
 If you want to redirect the build output, set one of the following environment variables:
 

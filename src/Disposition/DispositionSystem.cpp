@@ -22,16 +22,42 @@ namespace Disposition
 		Log::INFO("DispositionSystem: Complete");
 	}
 
+#ifdef SKYBLIVION_TRANSPILED
+	//The transpiled Skyblivion.esm names these TES4DarkBrotherhood, TES4FightersGuild, TES4MagesGuild, TES4ThievesGuild,
+	//TES4Fame and TES4Infamy. The game keeps no editor IDs for factions without po3 Tweaks, so they are found by form ID.
+	namespace {
+		template <class T>
+		void LookUpTranspiledForm(RE::FormID a_localID, T*& out, const char* editorID) {
+			out = RE::TESDataHandler::GetSingleton()->LookupForm<T>(a_localID, "Skyblivion.esm");
+			if (!out) {
+				Log::ERROR("Failed to find {} ({:06X} in Skyblivion.esm)", editorID, a_localID);
+			}
+		}
+	}
+#endif
+
 	void DispositionSystem::LookUpFactions() {
+#ifdef SKYBLIVION_TRANSPILED
+		LookUpTranspiledForm(0x02F872, TESFactions::TES4DarkBrotherhood, "TES4DarkBrotherhood");
+		LookUpTranspiledForm(0x02228F, TESFactions::TES4FightersGuild, "TES4FightersGuild");
+		LookUpTranspiledForm(0x022296, TESFactions::TES4MagesGuild, "TES4MagesGuild");
+		LookUpTranspiledForm(0x024164, TESFactions::TES4ThievesGuild, "TES4ThievesGuild");
+#else
 		LookUpForm("SKYBDarkBrotherhoodFaction", TESFactions::TES4DarkBrotherhood, "faction");
 		LookUpForm("SKYBFightersGuildFaction", TESFactions::TES4FightersGuild, "faction");
 		LookUpForm("SKYBMagesGuildFaction", TESFactions::TES4MagesGuild, "faction");
 		LookUpForm("SKYBThievesGuildFaction", TESFactions::TES4ThievesGuild, "faction");
+#endif
 	}
 
 	void DispositionSystem::LookUpGlobals() {
+#ifdef SKYBLIVION_TRANSPILED
+		LookUpTranspiledForm(0x0223C5, TESGlobals::iFame, "TES4Fame");
+		LookUpTranspiledForm(0x1955E4, TESGlobals::iInfamy, "TES4Infamy");
+#else
 		LookUpForm("SKYBFame", TESGlobals::iFame, "global");
 		LookUpForm("SKYBInfamy", TESGlobals::iInfamy, "global");
+#endif
 	}
 
 	void DispositionSystem::LookUpRaces() {

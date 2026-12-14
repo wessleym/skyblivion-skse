@@ -1,5 +1,12 @@
 #include "Plugin.h"
 
+#include "Disposition/DispositionSystem.h"
+#include "Papyrus/FormUtility.h"
+#include "Papyrus/SKSEScriptRegistrar.h"
+#include "Platform/MainThread.h"
+
+//The transpiled build (xmake f --transpiled=y) has only the Papyrus natives, the frame clock and the disposition system.
+#ifndef SKYBLIVION_TRANSPILED
 #include "Achievements/AchievementService.h"
 #include "Degradation/Breakage.h"
 #include "Degradation/DecayService.h"
@@ -7,13 +14,9 @@
 #include "Degradation/RepairMenu.h"
 #include "Degradation/Settings.h"
 #include "Degradation/TemperHook.h"
-#include "Disposition/DispositionSystem.h"
 #include "Hotkeys/HotkeyService.h"
-#include "Papyrus/FormUtility.h"
-#include "Papyrus/SKSEScriptRegistrar.h"
 #include "PerkSpells/EntryPointSpells.h"
 #include "Platform/FormCache.h"
-#include "Platform/MainThread.h"
 #include "Resources.h"
 #include "Platform/PluginIni.h"
 #include "Settings/SettingsService.h"
@@ -34,6 +37,7 @@
 #include "UIs/UISystem.h"
 
 #include <Windows.h>
+#endif
 
 bool Plugin::OnLoad(const SKSE::LoadInterface* a_skse)
 {
@@ -47,10 +51,12 @@ bool Plugin::OnLoad(const SKSE::LoadInterface* a_skse)
 
 	Log::INFO("Skyblivion SKSE Plugin Loading...");
 
+#ifndef SKYBLIVION_TRANSPILED
 	//Loads block the main thread, which owns the window, so after five seconds a click makes Windows
 	//show "(Not Responding)" although the load is proceeding. Ghosting is turned off for the process.
 	::DisableProcessWindowsGhosting();
 	Log::INFO("Window ghosting disabled: no \"(Not Responding)\" during long loads.");
+#endif
 
 	if (a_skse->IsEditor()) {
 		Log::CRITICAL("Loaded in editor (Creation Kit)");
@@ -70,9 +76,10 @@ bool Plugin::OnLoad(const SKSE::LoadInterface* a_skse)
 	//projectile-hit thunks, one melee-hit thunk). 13 x 14 bytes; 512 leaves room.
 	SKSE::AllocTrampoline(1 << 9);
 	//Calls into live Scaleform movies run on the main thread, once a frame (SKSE's task queues
-	//can run on worker threads).
+	//can run on worker threads). The frame hook also advances the clock SKYBFormUtility.GetSecondsPassed reads.
 	MainThread::Install();
 
+#ifndef SKYBLIVION_TRANSPILED
 	//SkyblivionSKSE.ini, the plugin's one settings file: read before the first feature asks for its sections.
 	//Former per-feature files still in SKSE\Plugins are named in the log as ignored.
 	PluginIni::Load();
@@ -97,10 +104,12 @@ bool Plugin::OnLoad(const SKSE::LoadInterface* a_skse)
 	//Achievements: this save's unlocks (definitions in ConfigFiles\Achievements).
 	Achievements::AchievementService::InstallSerialization();
 	Storage::CoSave::Install();
+#endif
 
 	//SKSE::GetMessagingInterface()->RegisterListener only calls back to the first registered listener.
 	auto OnMessage = [](SKSE::MessagingInterface::Message* msg) {
 		switch (msg->type) {
+#ifndef SKYBLIVION_TRANSPILED
 		case SKSE::MessagingInterface::kPostLoad:
 			UIs::UISystem::OnPostLoad();
 			break;
@@ -109,13 +118,17 @@ bool Plugin::OnLoad(const SKSE::LoadInterface* a_skse)
 			//The block-press listener for timed blocks and parries.
 			SpellReflect::OnInputLoaded();
 			break;
+#endif
 		case SKSE::MessagingInterface::kPreLoadGame:
+#ifndef SKYBLIVION_TRANSPILED
 			UIs::UISystem::OnPreLoadGame({ static_cast<const char*>(msg->data), msg->dataLen });
+#endif
 			Papyrus::FormUtility::ClearGetSecondsPassedTimes();
 			break;
 		case SKSE::MessagingInterface::kNewGame:
-			UIs::UISystem::OnGameStarting();
 			Papyrus::FormUtility::ClearGetSecondsPassedTimes();
+#ifndef SKYBLIVION_TRANSPILED
+			UIs::UISystem::OnGameStarting();
 			//The new game's globals exist a frame later.
 			Degradation::Settings::ReloadIfChanged();
 			Persuasion::Settings::ReloadIfChanged();
@@ -124,7 +137,9 @@ bool Plugin::OnLoad(const SKSE::LoadInterface* a_skse)
 				SettingsMenu::Store::GetSingleton()->OnGameReady(true);
 				StartMenu::StartMenuService::OnNewGame();  // the new-game panel's presets, if chosen
 			});
+#endif
 			break;
+#ifndef SKYBLIVION_TRANSPILED
 		case SKSE::MessagingInterface::kPostLoadGame:
 			//Take the degradation and persuasion settings again if the INI changed, then apply every settings-menu
 			//row (its degradation and persuasion overrides among them).
@@ -133,8 +148,11 @@ bool Plugin::OnLoad(const SKSE::LoadInterface* a_skse)
 			ScrollCraft::ScrollCastXP::GetSingleton()->Reload();
 			SettingsMenu::Store::GetSingleton()->OnGameReady(false);
 			break;
+#endif
 		case SKSE::MessagingInterface::kDataLoaded:
 			Log::INFO("SKSE Data Loaded...");
+			Disposition::DispositionSystem::OnDataLoaded();
+#ifndef SKYBLIVION_TRANSPILED
 			//The systems below use Resources and the form table (po3 Tweaks' editor-ID map is built by now).
 			Resources::Install();
 			FormCache::OnDataLoaded();
@@ -146,7 +164,6 @@ bool Plugin::OnLoad(const SKSE::LoadInterface* a_skse)
 			ScrollCraft::ScrollRecipeStore::LoadOnce();
 			//Casting a scroll or firing a staff trains Enchanting ([ScrollCrafting.CastingXP]).
 			ScrollCraft::ScrollCastXP::GetSingleton()->Register();
-			Disposition::DispositionSystem::OnDataLoaded();
 			Sigil::SigilSystem::Register();
 			Achievements::AchievementService::Register();
 			//Before UISystem: the title screen and the journal read the settings.
@@ -169,6 +186,7 @@ bool Plugin::OnLoad(const SKSE::LoadInterface* a_skse)
 			//Persuasion: its INI and perk rules (UISystem opens the wheel).
 			Persuasion::Settings::Resolve();
 			UIs::UISystem::OnDataLoaded();
+#endif
 			Log::INFO("SKSE Data Loaded Complete");
 			break;
 		default:
