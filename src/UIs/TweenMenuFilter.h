@@ -17,8 +17,7 @@
 //    in its place, with a grey label and a dimmed icon.
 //  - the movie's pick handler (onCategoryButtonPress, looked up by name on every call) is
 //    wrapped: a pick of an unavailable option shows a HUD message saying the tool is lacking
-//    ($SKYB_tools_lack_tool) and opens nothing, a pick with no entry behind it folds the
-//    expander back in, and a pick of SKILLS is noted.
+//    ($SKYB_tools_lack_tool) and opens nothing, and a pick of SKILLS is noted.
 //SKILLS: its option file names the event SKYBUIOpenSkills, which no script listens for. When
 //the Tween menu has closed after that pick, the tab switch the sheets themselves use is sent
 //(SKYBMenuSwitch, "SkillsMenu"; SKYBUIUtility.OnTabSwitch), which opens the skills sheet.
@@ -56,8 +55,6 @@ namespace UIs {
 		//is unavailable, has the movie rebuild the changed columns, wraps the pick handler.
 		//a_retry: this is the one deferred attempt; do not defer again.
 		static void Prepare(bool a_retry);
-		//Gives an option's clip (icon, label, highlighted label) the unavailable look.
-		static void GreyOut(RE::GFxValue& a_option);
 		//The menu has closed: sends the skills tab switch when SKILLS was what closed it.
 		static void Closed();
 		static void WrapPick(RE::GFxMovie* a_movie, RE::GFxValue& a_clip);

@@ -43,6 +43,31 @@ namespace UIs {
 			RE::GFxValue text;
 			return a_entry.IsObject() && a_entry.GetMember("text", &text) && text.IsString() ? text.GetString() : "?";
 		}
+
+		//Gives an option's clip the unavailable look: grey label and highlighted label, dimmed icon.
+		void GreyOut(RE::GFxValue& a_option)
+		{
+			for (const char* name : { "Label_mc", "LabelBold_mc" }) {
+				RE::GFxValue label;
+				RE::GFxValue field;
+				RE::GFxValue format;
+				if (a_option.GetMember(name, &label) && label.IsObject() && label.GetMember("textField", &field) && field.IsObject() &&
+					field.Invoke("getTextFormat", &format) && format.IsObject()) {
+					format.SetMember("color", RE::GFxValue(kGreyText));
+					field.Invoke("setTextFormat", nullptr, &format, 1);
+				}
+			}
+			//The icon's two drawings; the movie shows one or the other and leaves their alpha alone.
+			RE::GFxValue icon;
+			if (a_option.GetMember("Icon_mc", &icon) && icon.IsObject()) {
+				for (const char* name : { "Art_mc", "ArtWhite_mc" }) {
+					RE::GFxValue art;
+					if (icon.GetMember(name, &art) && art.IsObject()) {
+						art.SetMember("_alpha", RE::GFxValue(kDimAlpha));
+					}
+				}
+			}
+		}
 	}
 
 	TweenMenuFilter* TweenMenuFilter::GetSingleton()
@@ -246,36 +271,6 @@ namespace UIs {
 			hidden.empty() ? "none" : hidden, greyed.empty() ? "none" : greyed, a_retry ? " (deferred pass)" : "");
 	}
 
-	void TweenMenuFilter::GreyOut(RE::GFxValue& a_option)
-	{
-		const RE::GFxValue dim(kDimAlpha);
-		//The label and its highlighted twin: grey text, in the format they already have.
-		for (const char* name : { "Label_mc", "LabelBold_mc" }) {
-			RE::GFxValue label;
-			RE::GFxValue field;
-			RE::GFxValue format;
-			if (!a_option.GetMember(name, &label) || !label.IsObject()) {
-				continue;
-			}
-			if (label.GetMember("textField", &field) && field.IsObject() && field.Invoke("getTextFormat", &format) && format.IsObject()) {
-				format.SetMember("color", RE::GFxValue(kGreyText));
-				field.Invoke("setTextFormat", nullptr, &format, 1);
-			} else {
-				label.SetMember("_alpha", dim);
-			}
-		}
-		//The icon's two drawings; the movie shows one or the other and leaves their alpha alone.
-		RE::GFxValue icon;
-		if (a_option.GetMember("Icon_mc", &icon) && icon.IsObject()) {
-			for (const char* name : { "Art_mc", "ArtWhite_mc" }) {
-				RE::GFxValue art;
-				if (icon.GetMember(name, &art) && art.IsObject()) {
-					art.SetMember("_alpha", dim);
-				}
-			}
-		}
-	}
-
 	void TweenMenuFilter::WrapPick(RE::GFxMovie* a_movie, RE::GFxValue& a_clip)
 	{
 		//Once per open (the menu's movie is a fresh one each time): on the first pass, or on the deferred one.
@@ -305,14 +300,7 @@ namespace UIs {
 		                        ? EventOf(entry, hold)
 		                        : nullptr;
 		if (!event) {
-			//The selected row of an empty fold: there is nothing to open, so the press folds it back in
-			//(the movie's own toggle only does that while no row under the expander is selected).
-			RE::GFxValue current;
-			if (a_params.thisPtr->GetMember("iCurrentState", &current) && current.IsNumber()) {
-				const std::array<RE::GFxValue, 2> fold{ current, RE::GFxValue(false) };
-				a_params.thisPtr->Invoke("setExpanded", nullptr, fold.data(), fold.size());
-			}
-			return;
+			return;  //no option behind the pick: nothing to open
 		}
 		RE::GFxValue unavailable;
 		if (entry.GetMember(kUnavailable, &unavailable) && unavailable.IsBool() && unavailable.GetBool()) {
