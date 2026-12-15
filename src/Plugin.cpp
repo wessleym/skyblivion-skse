@@ -47,7 +47,12 @@ bool Plugin::OnLoad(const SKSE::LoadInterface* a_skse)
 		return false;
 	}
 
-	SKSE::Init(a_skse);
+	//One SKSE trampoline for every call-site hook in the plugin (the frame hook, the temper
+	//patches, PerkSpells, SpellReflect), allocated once, here: a second allocation would replace it.
+	//The trampoline keeps one 14-byte jump per destination: the frame hook 1, the temper patches 5,
+	//PerkSpells 1 (all its call sites share one thunk), SpellReflect 6 (five projectile-hit thunks,
+	//one melee-hit thunk). 13 x 14 bytes; 512 leaves room.
+	SKSE::Init(a_skse, { .trampoline = true, .trampolineSize = 1 << 9 });
 
 	Log::INFO("Skyblivion SKSE Plugin Loading...");
 
@@ -69,12 +74,6 @@ bool Plugin::OnLoad(const SKSE::LoadInterface* a_skse)
 
 	Disposition::DispositionSystem::Initialize();
 
-	//One SKSE trampoline for every call-site hook in the plugin (the frame hook, the temper
-	//patches, PerkSpells, SpellReflect): AllocTrampoline replaces the previous allocation, so it is
-	//called once, here. The trampoline keeps one 14-byte jump per destination: the frame hook 1, the
-	//temper patches 5, PerkSpells 1 (all its call sites share one thunk), SpellReflect 6 (five
-	//projectile-hit thunks, one melee-hit thunk). 13 x 14 bytes; 512 leaves room.
-	SKSE::AllocTrampoline(1 << 9);
 	//Calls into live Scaleform movies run on the main thread, once a frame (SKSE's task queues
 	//can run on worker threads). The frame hook also advances the clock SKYBFormUtility.GetSecondsPassed reads.
 	MainThread::Install();

@@ -10,7 +10,7 @@
 
 namespace SpellReflect {
     // Call from Plugin::OnLoad, at plugin load (where the standalone's SKSEPluginLoad installed),
-    // after SKSE::AllocTrampoline.
+    // after SKSE::Init has allocated the trampoline.
     void Install();
 
     // SKSE kInputLoaded: the block-press listener.

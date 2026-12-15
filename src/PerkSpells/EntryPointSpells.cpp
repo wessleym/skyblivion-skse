@@ -456,7 +456,7 @@ namespace PerkSpells::EntryPointSpells {
         }
 
         // Skyblivion.dll allocates one SKSE trampoline for all its call-site hooks
-        // (Plugin::OnLoad; a second AllocTrampoline would replace it). Every site here
+        // (SKSE::Init in Plugin::OnLoad; a second allocation would replace it). Every site here
         // goes to the same thunk and the trampoline keeps one jump per destination, so
         // the redirection costs one 14-byte jump whatever the site count.
         constexpr std::size_t kJumpSize = 14;
