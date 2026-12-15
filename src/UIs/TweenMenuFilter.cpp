@@ -4,6 +4,7 @@
 #include "Platform/FormCache.h"
 #include "Platform/MainThread.h"
 #include "UIs/Scaleform/ScaleformUtility.h"
+#include "UIs/Scaleform/Translation/TranslationService.h"
 
 namespace UIs {
 	namespace {
@@ -19,6 +20,14 @@ namespace UIs {
 		constexpr const char* kSkillsEvent = "SKYBUIOpenSkills";
 		constexpr const char* kTabSwitchEvent = "SKYBMenuSwitch";
 		constexpr const char* kSkillsTab = "SkillsMenu";
+		//Set on an entry that cannot be opened now; the pick handler reads it.
+		constexpr const char* kUnavailable = "SKYBUnavailable";
+		//The unavailable look: label colour, and the icon's alpha in percent.
+		constexpr double kGreyText = 0x8C8C8C;
+		constexpr double kDimAlpha = 45.0;
+		//The HUD message for a pick of an unavailable option: its strings key, and the text when no file has the key.
+		constexpr const char* kLackToolKey = "$SKYB_tools_lack_tool";
+		constexpr const char* kLackToolText = "You lack the required tool.";
 
 		//An entry's event name, or null when a_entry is no entry. a_hold keeps the string alive.
 		const char* EventOf(const RE::GFxValue& a_entry, RE::GFxValue& a_hold)
@@ -33,6 +42,31 @@ namespace UIs {
 		{
 			RE::GFxValue text;
 			return a_entry.IsObject() && a_entry.GetMember("text", &text) && text.IsString() ? text.GetString() : "?";
+		}
+
+		//Gives an option's clip the unavailable look: grey label and highlighted label, dimmed icon.
+		void GreyOut(RE::GFxValue& a_option)
+		{
+			for (const char* name : { "Label_mc", "LabelBold_mc" }) {
+				RE::GFxValue label;
+				RE::GFxValue field;
+				RE::GFxValue format;
+				if (a_option.GetMember(name, &label) && label.IsObject() && label.GetMember("textField", &field) && field.IsObject() &&
+					field.Invoke("getTextFormat", &format) && format.IsObject()) {
+					format.SetMember("color", RE::GFxValue(kGreyText));
+					field.Invoke("setTextFormat", nullptr, &format, 1);
+				}
+			}
+			//The icon's two drawings; the movie shows one or the other and leaves their alpha alone.
+			RE::GFxValue icon;
+			if (a_option.GetMember("Icon_mc", &icon) && icon.IsObject()) {
+				for (const char* name : { "Art_mc", "ArtWhite_mc" }) {
+					RE::GFxValue art;
+					if (icon.GetMember(name, &art) && art.IsObject()) {
+						art.SetMember("_alpha", RE::GFxValue(kDimAlpha));
+					}
+				}
+			}
 		}
 	}
 
@@ -49,7 +83,7 @@ namespace UIs {
 			return;
 		}
 		ui->AddEventSink<RE::MenuOpenCloseEvent>(GetSingleton());
-		Log::INFO("TweenMenuFilter: registered; under TOOLS only the tools carried are listed, and SKILLS opens the skills sheet");
+		Log::INFO("TweenMenuFilter: registered; under TOOLS only the tools carried are listed, TOOLS and ALCHEMY are greyed without theirs, and SKILLS opens the skills sheet");
 	}
 
 	RE::BSEventNotifyControl TweenMenuFilter::ProcessEvent(const RE::MenuOpenCloseEvent* a_event,
@@ -130,6 +164,7 @@ namespace UIs {
 		int options = 0;
 		int expanders = 0;
 		std::string hidden;
+		std::string greyed;
 		std::vector<std::uint32_t> changed;
 		for (std::uint32_t c = kFirstColumn; c <= kLastColumn; ++c) {
 			RE::GFxValue column;
@@ -142,25 +177,41 @@ namespace UIs {
 				++options;
 				RE::GFxValue entry;
 				RE::GFxValue children;
-				if (!entries.GetElement(i, &entry) || !entry.IsObject() || !entry.GetMember("children", &children) || !children.IsArray()) {
+				if (!entries.GetElement(i, &entry) || !entry.IsObject()) {
 					continue;
 				}
-				++expanders;
-				for (std::uint32_t k = children.GetArraySize(); k > 0; --k) {
-					RE::GFxValue child;
+				bool unavailable = false;
+				if (entry.GetMember("children", &children) && children.IsArray()) {
+					++expanders;
+					for (std::uint32_t k = children.GetArraySize(); k > 0; --k) {
+						RE::GFxValue child;
+						RE::GFxValue hold;
+						if (!children.GetElement(k - 1, &child)) {
+							continue;
+						}
+						const Tool* tool = Find(EventOf(child, hold));  //null for an option that needs no tool
+						if (!tool || Carried(*tool) != 0) {
+							continue;
+						}
+						hidden += (hidden.empty() ? "" : ", ") + TextOf(child);
+						//The array is the entry's own: edited in place.
+						children.RemoveElements(k - 1, 1);
+						touched = true;
+					}
+					if (children.GetArraySize() == 0) {
+						//Without children the movie draws a plain option: no fold, no arrow.
+						entry.SetMember("children", RE::GFxValue());
+						unavailable = true;
+						touched = true;
+					}
+				} else {
 					RE::GFxValue hold;
-					if (!children.GetElement(k - 1, &child)) {
-						continue;
-					}
-					const Tool* tool = Find(EventOf(child, hold));  //null for an option that needs no tool
-					if (!tool || Carried(*tool) != 0) {
-						continue;
-					}
-					hidden += (hidden.empty() ? "" : ", ") + TextOf(child);
-					//The array is the entry's own: edited in place, an empty one stays an array, so
-					//the movie still draws the entry as an expander.
-					children.RemoveElements(k - 1, 1);
-					touched = true;
+					const Tool* tool = Find(EventOf(entry, hold));
+					unavailable = tool && Carried(*tool) == 0;
+				}
+				if (unavailable) {
+					entry.SetMember(kUnavailable, RE::GFxValue(true));
+					greyed += (greyed.empty() ? "" : ", ") + TextOf(entry);
 				}
 			}
 			if (touched) {
@@ -194,9 +245,30 @@ namespace UIs {
 			}
 			clip.Invoke("refreshArrows", nullptr, nullptr, 0);
 		}
+		if (!greyed.empty()) {
+			//After the rebuild: the option clips are the ones that stay for this open.
+			for (std::uint32_t c = kFirstColumn; c <= kLastColumn; ++c) {
+				RE::GFxValue column;
+				RE::GFxValue entries;
+				RE::GFxValue clips;
+				if (!columns.GetElement(c, &column) || !column.IsObject() || !column.GetMember("entries", &entries) || !entries.IsArray() ||
+					!column.GetMember("options", &clips) || !clips.IsArray()) {
+					continue;
+				}
+				for (std::uint32_t i = 0; i < entries.GetArraySize() && i < clips.GetArraySize(); ++i) {
+					RE::GFxValue entry;
+					RE::GFxValue flag;
+					RE::GFxValue option;
+					if (entries.GetElement(i, &entry) && entry.IsObject() && entry.GetMember(kUnavailable, &flag) && flag.IsBool() && flag.GetBool() &&
+						clips.GetElement(i, &option) && option.IsObject()) {
+						GreyOut(option);
+					}
+				}
+			}
+		}
 		WrapPick(movie, clip);
-		Log::INFO("TweenMenuFilter: {} option(s), {} expander(s); hidden: {}{}", options, expanders,
-			hidden.empty() ? "none" : hidden, a_retry ? " (deferred pass)" : "");
+		Log::INFO("TweenMenuFilter: {} option(s), {} expander(s); hidden: {}; greyed: {}{}", options, expanders,
+			hidden.empty() ? "none" : hidden, greyed.empty() ? "none" : greyed, a_retry ? " (deferred pass)" : "");
 	}
 
 	void TweenMenuFilter::WrapPick(RE::GFxMovie* a_movie, RE::GFxValue& a_clip)
@@ -207,7 +279,7 @@ namespace UIs {
 		if (!a_clip.GetMember(kPick, &original) || original.IsUndefined()) {
 			static bool s_warned = false;
 			if (!std::exchange(s_warned, true)) {
-				Log::WARN("TweenMenuFilter: {}.{} not found; SKILLS and an empty TOOLS are as the movie has them", kMenuClip, kPick);
+				Log::WARN("TweenMenuFilter: {}.{} not found; SKILLS and unavailable options are as the movie has them", kMenuClip, kPick);
 			}
 			return;
 		}
@@ -228,13 +300,13 @@ namespace UIs {
 		                        ? EventOf(entry, hold)
 		                        : nullptr;
 		if (!event) {
-			//The selected row of an empty fold: there is nothing to open, so the press folds it back in
-			//(the movie's own toggle only does that while no row under the expander is selected).
-			RE::GFxValue current;
-			if (a_params.thisPtr->GetMember("iCurrentState", &current) && current.IsNumber()) {
-				const std::array<RE::GFxValue, 2> fold{ current, RE::GFxValue(false) };
-				a_params.thisPtr->Invoke("setExpanded", nullptr, fold.data(), fold.size());
-			}
+			return;  //no option behind the pick: nothing to open
+		}
+		RE::GFxValue unavailable;
+		if (entry.GetMember(kUnavailable, &unavailable) && unavailable.IsBool() && unavailable.GetBool()) {
+			//Greyed: nothing to open. The HUD shows its messages over the Tween menu.
+			const auto text = Translation::TranslationService::Text(kLackToolKey);
+			RE::SendHUDMessage::ShowHUDMessage(text && !text->empty() ? text->c_str() : kLackToolText);
 			return;
 		}
 		RE::GFxValue opening;
