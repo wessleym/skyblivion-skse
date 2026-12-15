@@ -362,9 +362,9 @@ namespace SettingsMenu
         const char*         links;  // groups live at the same time (space-separated); their keys are refused
         bool                game;   // in-world keys (kGameKeyNames codes) instead of menu keys
     };
-    inline constexpr std::array<HotkeyGroupDef, 16> kHotkeyGroups{ {
+    inline constexpr std::array<HotkeyGroupDef, 17> kHotkeyGroups{ {
         { "shared", "$SKYB_settings_hkgroup_shared", "", { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, "", false },
-        { "settings", "$SKYB_settings_hkgroup_settings", "SKYBSettingsMenu", { 13, 27, 9, 37, 39, 38, 40, 87, 83, 65, 68, 69, -1, -1, -1, -1 }, { 96, 97, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, "", false },
+        { "settings", "$SKYB_settings_hkgroup_settings", "SKYBSettingsMenu", { 13, 27, 9, 37, 39, 38, 40, 87, 83, 65, 68, 69, 33, 34, 36, 35 }, { 96, 97, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, "", false },
         { "repair", "$SKYB_settings_hkgroup_repair", "SKYBRepairMenu", { 13, 27, 37, 39, 38, 40, 87, 83, 33, 34, 36, 35, -1, -1, -1, -1 }, { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, "", false },
         { "navbar", "$SKYB_settings_hkgroup_navbar", "CustomMenu", { 13, 27, 37, 39, 38, 40, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, "character skills perks", false },
         { "character", "$SKYB_settings_hkgroup_character", "CustomMenu", { 13, 27, 9, 37, 39, 38, 40, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, { 97, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, "navbar", false },
@@ -372,10 +372,11 @@ namespace SettingsMenu
         { "perks", "$SKYB_settings_hkgroup_perks", "CustomMenu", { 13, 37, 39, 38, 40, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, { 97, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, "navbar", false },
         { "birthsign", "$SKYB_settings_hkgroup_birthsign", "CustomMenu", { 13, 27, 37, 39, 38, 40, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, { 96, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, "", false },
         { "class", "$SKYB_settings_hkgroup_class", "CustomMenu", { 13, 27, 9, 37, 39, 38, 40, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, { 96, 97, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, "", false },
-        { "dialogue", "$SKYB_settings_hkgroup_dialogue", "Dialogue Menu", { 13, 32, 27, 9, 37, 39, 38, 40, -1, -1, -1, -1, -1, -1, -1, -1 }, { 96, 97, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, "", false },
+        { "dialogue", "$SKYB_settings_hkgroup_dialogue", "Dialogue Menu", { 13, 32, 27, 9, 37, 39, 38, 40, 87, 65, 83, 68, 69, -1, -1, -1 }, { 96, 97, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, "", false },
         { "sigil", "$SKYB_settings_hkgroup_sigil", "CustomMenu", { 13, 27, 37, 39, 38, 40, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, { 96, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, "", false },
-        { "start_saves", "$SKYB_settings_hkgroup_start_saves", "Main Menu", { 13, 27, 9, 37, 39, 38, 40, 87, 65, 83, 68, 69, 46, -1, -1, -1 }, { 96, 97, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, "", false },
-        { "start_new", "$SKYB_settings_hkgroup_start_new", "Main Menu", { 13, 27, 9, 37, 39, 38, 40, 87, 65, 83, 68, 69, -1, -1, -1, -1 }, { 96, 97, 106, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, "", false },
+        { "levelup", "$SKYB_settings_hkgroup_levelup", "CustomMenu", { 13, 27, 9, 37, 39, 38, 40, 87, 83, 65, 68, -1, -1, -1, -1, -1 }, { 96, 97, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, "", false },
+        { "start_saves", "$SKYB_settings_hkgroup_start_saves", "Main Menu", { 13, 27, 9, 37, 39, 38, 40, 87, 65, 83, 68, 69, 46, 33, 34, -1 }, { 96, 97, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, "", false },
+        { "start_new", "$SKYB_settings_hkgroup_start_new", "Main Menu", { 13, 27, 9, 37, 39, 38, 40, 87, 65, 83, 68, 69, 33, 34, -1, -1 }, { 96, 97, 106, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, "", false },
         { "race", "$SKYB_settings_hkgroup_race", "RaceSex Menu", { 13, 27, 9, 82, 37, 39, 38, 40, 87, 65, 83, 68, 33, 34, -1, -1 }, { 96, 97, 98, 101, 104, 106, 107, -1, -1, -1, -1, -1 }, "", false },
         { "lootwindow", "$SKYB_settings_hkgroup_lootwindow", "World", { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, "hud", true },
         { "hud", "$SKYB_settings_hkgroup_hud", "World", { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }, "lootwindow", true },
@@ -394,7 +395,7 @@ namespace SettingsMenu
         const char* shares;       // shared action (group "shared") this one follows, "" = none
         std::uint8_t shareMask;   // devices it follows the shared action on: 1 keyboard, 2 gamepad
     };
-    inline constexpr std::array<HotkeyDef, 62> kHotkeys{ {
+    inline constexpr std::array<HotkeyDef, 64> kHotkeys{ {
         { "UiPrimary", "shared", "$SKYB_settings_hotkey_ui_primary", 69, 96, 0, "", "", "", 0 },
         { "UiSecondary", "shared", "$SKYB_settings_hotkey_ui_secondary", 82, 98, 0, "", "", "", 0 },
         { "UiThird", "shared", "$SKYB_settings_hotkey_ui_third", 70, 99, 0, "", "", "", 0 },
@@ -447,6 +448,8 @@ namespace SettingsMenu
         { "SigTabPrev", "sigil", "$SKYB_settings_hotkey_sig_tab_prev", -1, -1, 0, "", "", "UiCycle2Prev", 3 },
         { "SigTabNext", "sigil", "$SKYB_settings_hotkey_sig_tab_next", -1, -1, 0, "", "", "UiCycle2Next", 3 },
         { "SigClose", "sigil", "$SKYB_settings_hotkey_sig_close", -1, -1, 0, "", "", "UiClose", 3 },
+        { "LevelConfirm", "levelup", "$SKYB_settings_hotkey_level_confirm", -1, -1, 0, "", "", "UiSecondary", 3 },
+        { "LevelAnswer", "levelup", "$SKYB_settings_hotkey_level_answer", -1, -1, 0, "", "", "UiPrimary", 1 },
         { "StartDelete", "start_saves", "$SKYB_settings_hotkey_start_delete", -1, -1, 0, "", "", "UiThird", 3 },
         { "StartDefaults", "start_new", "$SKYB_settings_hotkey_start_defaults", -1, -1, 0, "", "", "UiSecondary", 3 },
         { "RaceInfo", "race", "$SKYB_settings_hotkey_race_info", -1, -1, 0, "", "", "UiInfo", 3 },
